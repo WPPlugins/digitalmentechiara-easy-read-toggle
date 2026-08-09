@@ -1,0 +1,14 @@
+.easy-read-toggle-block-editor {
+	border: 1px solid #dcdcde;
+	background: #fff;
+	min-height: 200px;
+}
+
+.easy-read-toggle-block-canvas {
+	padding: 20px;
+	max-width: none;
+}
+
+.easy-read-toggle-block-canvas .block-editor-block-list__layout {
+	max-width: none;
+}
