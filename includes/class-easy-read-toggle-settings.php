@@ -13,6 +13,8 @@ class Easy_Read_Toggle_Settings {
 
 	public function __construct() {
 		add_action( 'admin_menu', array( $this, 'add_settings_page' ) );
+		add_action( 'admin_menu', array( $this, 'add_welcome_page' ) );
+		add_action( 'admin_menu', array( $this, 'hide_welcome_page_from_menu' ), 999 );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
 	}
 
@@ -38,6 +40,52 @@ class Easy_Read_Toggle_Settings {
 			'easy-read-toggle',
 			array( $this, 'render_settings_page' )
 		);
+	}
+
+	/**
+	 * First-run welcome screen: registered under Settings so WordPress allows
+	 * access to it, then removed from the menu (see hide_welcome_page_from_menu)
+	 * so it only opens right after activation.
+	 */
+	public function add_welcome_page() {
+		add_submenu_page(
+			'options-general.php',
+			__( 'Welcome to DigitalmenteChiara Easy Read Toggle', 'digitalmentechiara-easy-read-toggle' ),
+			__( 'Easy Read Toggle welcome', 'digitalmentechiara-easy-read-toggle' ),
+			'manage_options',
+			'easy-read-toggle-welcome',
+			array( $this, 'render_welcome_page' )
+		);
+	}
+
+	public function hide_welcome_page_from_menu() {
+		remove_submenu_page( 'options-general.php', 'easy-read-toggle-welcome' );
+	}
+
+	public function render_welcome_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$settings_url = admin_url( 'options-general.php?page=easy-read-toggle' );
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'DigitalmenteChiara Easy Read Toggle is installed', 'digitalmentechiara-easy-read-toggle' ); ?></h1>
+
+			<div class="card" style="max-width:800px;margin:16px 0;padding:1px 20px 20px;">
+				<h2><?php esc_html_e( 'Where to find it', 'digitalmentechiara-easy-read-toggle' ); ?></h2>
+				<ol style="list-style:decimal;margin-left:1.5em;font-size:1.05em;line-height:1.7;">
+					<li><?php echo wp_kses( __( '<strong>Settings:</strong> in the WordPress menu go to <strong>Settings → DigitalmenteChiara Easy Read Toggle</strong>. There you choose which post types get the feature and the labels of the toggle.', 'digitalmentechiara-easy-read-toggle' ), array( 'strong' => array() ) ); ?></li>
+					<li><?php echo wp_kses( __( '<strong>Writing the Easy Read version:</strong> open any post of an active post type. Below the normal editor you will find the <strong>Easy Read</strong> box: write the Easy-to-Read text there, then update the post.', 'digitalmentechiara-easy-read-toggle' ), array( 'strong' => array() ) ); ?></li>
+					<li><?php echo wp_kses( __( '<strong>On the site:</strong> readers see an accessible toggle below the article to switch between the standard text and the Easy Read version. If your builder does not show it, place the <code>[easy_read_toggle]</code> shortcode where you want it.', 'digitalmentechiara-easy-read-toggle' ), array( 'strong' => array(), 'code' => array() ) ); ?></li>
+					<li><?php esc_html_e( 'In the posts list, the "Easy Read" column shows which articles are ready.', 'digitalmentechiara-easy-read-toggle' ); ?></li>
+				</ol>
+				<p>
+					<a class="button button-primary button-hero" href="<?php echo esc_url( $settings_url ); ?>"><?php esc_html_e( 'Go to the settings', 'digitalmentechiara-easy-read-toggle' ); ?></a>
+				</p>
+			</div>
+		</div>
+		<?php
 	}
 
 	public function register_settings() {
@@ -84,6 +132,16 @@ class Easy_Read_Toggle_Settings {
 					<li><?php echo wp_kses( __( 'The toggle is added automatically wherever your theme/builder renders the normal post content. If your builder (e.g. Oxygen) doesn\'t route through it, place the <code>[easy_read_toggle]</code> shortcode, or the "DigitalmenteChiara Easy Read Toggle" Elementor widget, where the article should appear.', 'digitalmentechiara-easy-read-toggle' ), array( 'code' => array() ) ); ?></li>
 					<li><?php esc_html_e( 'In the posts list, an "Easy Read" column shows the status of each article: ready, pending, or not applicable.', 'digitalmentechiara-easy-read-toggle' ); ?></li>
 				</ol>
+			</div>
+
+			<div class="card" style="max-width:800px;margin:16px 0;padding:4px 20px 20px;border-left:4px solid #2271b1;display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+				<div style="flex:1 1 320px;">
+					<h2 style="font-size:1.4em;"><span aria-hidden="true">&#9749;</span> <?php esc_html_e( 'Support this plugin', 'digitalmentechiara-easy-read-toggle' ); ?></h2>
+					<p style="font-size:1.05em;margin:0;"><?php esc_html_e( 'This plugin is free, but you can support my work with a coffee.', 'digitalmentechiara-easy-read-toggle' ); ?></p>
+				</div>
+				<p style="margin:0;">
+					<a class="button button-primary button-hero" href="<?php echo esc_url( EASY_READ_TOGGLE_DONATE_URL ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Buy me a coffee on Ko-fi', 'digitalmentechiara-easy-read-toggle' ); ?></a>
+				</p>
 			</div>
 
 			<form method="post" action="options.php">

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       DigitalmenteChiara Easy Read Toggle
  * Description:        Adds an accessible toggle to your posts so readers can switch the standard article for an Easy-to-Read version. Works with Elementor, Oxygen, and any theme/builder that renders the_content or shortcodes.
- * Version:             2.1.0
+ * Version:             2.4.0
  * Author:              Digitalmente Chiara
  * Author URI:          https://digitalmentechiara.com
  * Text Domain:         digitalmentechiara-easy-read-toggle
@@ -16,7 +16,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'EASY_READ_TOGGLE_VERSION', '2.1.0' );
+define( 'EASY_READ_TOGGLE_VERSION', '2.4.0' );
+define( 'EASY_READ_TOGGLE_DONATE_URL', 'https://ko-fi.com/digitalmentechiara' );
 define( 'EASY_READ_TOGGLE_FILE', __FILE__ );
 define( 'EASY_READ_TOGGLE_PATH', plugin_dir_path( __FILE__ ) );
 define( 'EASY_READ_TOGGLE_URL', plugin_dir_url( __FILE__ ) );
@@ -78,9 +79,20 @@ function easy_read_toggle_maybe_redirect_after_activation() {
 		return;
 	}
 
-	wp_safe_redirect( admin_url( 'options-general.php?page=easy-read-toggle' ) );
+	wp_safe_redirect( admin_url( 'options-general.php?page=easy-read-toggle-welcome' ) );
 	exit;
 }
 add_action( 'admin_init', 'easy_read_toggle_maybe_redirect_after_activation' );
+
+/**
+ * Adds a discreet "support" link next to the plugin's row in Plugins > Installed Plugins.
+ */
+function easy_read_toggle_row_meta( $links, $file ) {
+	if ( plugin_basename( EASY_READ_TOGGLE_FILE ) === $file ) {
+		$links[] = '<a href="' . esc_url( EASY_READ_TOGGLE_DONATE_URL ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Buy me a coffee', 'digitalmentechiara-easy-read-toggle' ) . '</a>';
+	}
+	return $links;
+}
+add_filter( 'plugin_row_meta', 'easy_read_toggle_row_meta', 10, 2 );
 
 Easy_Read_Toggle::instance();

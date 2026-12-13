@@ -22,6 +22,49 @@ class Easy_Read_Toggle_Frontend {
 	public function __construct() {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_filter( 'the_content', array( $this, 'maybe_inject' ), 20 );
+		add_action( 'rest_api_init', array( $this, 'register_rest_route' ) );
+	}
+
+	/**
+	 * The Easy Read text is NOT printed in the page: it is fetched from this
+	 * endpoint only when a reader turns the toggle on. That keeps it out of the
+	 * HTML that search engines crawl, and the response itself is sent with
+	 * X-Robots-Tag: noindex.
+	 */
+	public function register_rest_route() {
+		register_rest_route(
+			'easy-read-toggle/v1',
+			'/content/(?P<id>\d+)',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'rest_get_content' ),
+				'permission_callback' => '__return_true',
+				'args'                => array(
+					'id' => array(
+						'sanitize_callback' => 'absint',
+					),
+				),
+			)
+		);
+	}
+
+	public function rest_get_content( $request ) {
+		$post_id = absint( $request['id'] );
+		$post    = get_post( $post_id );
+
+		$allowed = $post && self::should_render( $post_id ) && ! post_password_required( $post )
+			&& ( 'publish' === $post->post_status || current_user_can( 'read_post', $post_id ) );
+
+		if ( ! $allowed ) {
+			$response = new WP_REST_Response( array( 'html' => '' ), 404 );
+		} else {
+			$easy_content = Easy_Read_Toggle_Metabox::get_content( $post_id );
+			$response     = new WP_REST_Response( array( 'html' => wp_kses_post( self::hide_headings_from_toc( $easy_content ) ) ), 200 );
+		}
+
+		$response->header( 'X-Robots-Tag', 'noindex, nofollow' );
+
+		return $response;
 	}
 
 	public function enqueue_assets() {
@@ -105,8 +148,8 @@ class Easy_Read_Toggle_Frontend {
 		wp_enqueue_style( 'easy-read-toggle' );
 		wp_enqueue_script( 'easy-read-toggle' );
 
-		$easy_content = Easy_Read_Toggle_Metabox::get_content( $post_id );
-		$uid          = 'ert-' . $post_id;
+		$uid   = 'ert-' . $post_id;
+		$nonce = is_user_logged_in() ? wp_create_nonce( 'wp_rest' ) : '';
 
 		ob_start();
 		?>
@@ -118,6 +161,9 @@ class Easy_Read_Toggle_Frontend {
 					aria-checked="false"
 					data-on-label="<?php echo esc_attr( $options['label_easy'] ); ?>"
 					data-off-label="<?php echo esc_attr( $options['label_original'] ); ?>"
+					data-endpoint="<?php echo esc_url( rest_url( 'easy-read-toggle/v1/content/' . $post_id ) ); ?>"
+					data-nonce="<?php echo esc_attr( $nonce ); ?>"
+					data-error-label="<?php echo esc_attr__( 'The Easy Read version could not be loaded. Please try again.', 'digitalmentechiara-easy-read-toggle' ); ?>"
 					data-target-original="#<?php echo esc_attr( $uid ); ?>-original"
 					data-target-easy="#<?php echo esc_attr( $uid ); ?>-easy">
 					<span class="easy-read-toggle__switch-track" aria-hidden="true">
@@ -133,12 +179,32 @@ class Easy_Read_Toggle_Frontend {
 				<?php echo $original_content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already filtered post content. ?>
 			</div>
 
-			<div id="<?php echo esc_attr( $uid ); ?>-easy" class="easy-read-toggle__panel easy-read-toggle__panel--easy" hidden>
-				<?php echo wp_kses_post( $easy_content ); ?>
-			</div>
+			<div id="<?php echo esc_attr( $uid ); ?>-easy" class="easy-read-toggle__panel easy-read-toggle__panel--easy" hidden></div>
 		</div>
 		<?php
 		return ob_get_clean();
+	}
+
+	/**
+	 * The Easy Read panel starts hidden, so its headings must not appear in a
+	 * table of contents (Oxygen/Breakdance TOC, tocbot) next to the headings of
+	 * the standard article. Tocbot skips headings with the "toc-ignore" class;
+	 * the toggle script swaps the class between the two panels on every switch.
+	 */
+	public static function hide_headings_from_toc( $html ) {
+		return preg_replace_callback(
+			'/<(h[1-6])(\s[^>]*)?>/i',
+			function ( $m ) {
+				$attrs = isset( $m[2] ) ? $m[2] : '';
+				if ( preg_match( '/\sclass\s*=\s*(["\'])(.*?)\1/i', $attrs, $c ) ) {
+					$attrs = str_replace( $c[0], ' class=' . $c[1] . $c[2] . ' toc-ignore' . $c[1], $attrs );
+				} else {
+					$attrs .= ' class="toc-ignore"';
+				}
+				return '<' . $m[1] . $attrs . '>';
+			},
+			$html
+		);
 	}
 
 	/**
